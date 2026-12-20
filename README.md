@@ -1,6 +1,6 @@
 # Mamius CRM
 
-Run with Node 24 using npm start. Open http://127.0.0.1:4173. Records persist in crm.sqlite. Keep the server running during use.
+With Node 24 installed, run npm ci and then npm start. Startup builds the dashboard locally, including the Aceternity UI Spotlight component. Open http://127.0.0.1:4173. Records persist in crm.sqlite. Keep the server running during use.
 
 ## Phone access
 
@@ -28,3 +28,4 @@ Writes return id and stage. Reuse an Idempotency-Key header and identical reques
 Open the dashboard on the laptop at http://127.0.0.1:4173 and choose **Import from Gmail**. Enable the Gmail API in a Google Cloud project, configure the consent screen with your Gmail address as a test user, and download a Desktop app OAuth client JSON. Choose that file in the import dialog and grant read-only mailbox access. A web OAuth client also works with the exact redirect URI http://127.0.0.1:4173/gmail/callback. Alternatively, set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET before starting the server.
 
 The connection lasts up to one hour and ends on server restart. Credentials, tokens and preview snippets stay in server memory. Each search page contains up to 20 likely receipts. Review each selected email, correct its company and role, or select a matching opportunity. Import up to 25 at a time. The receipt date becomes the application date for new submissions. Previously linked receipts and existing normalized company/role matches are checked again during import. Use the existing opportunity picker for aliases or different role titles.
+

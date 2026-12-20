@@ -51,7 +51,7 @@ http.createServer(async(req,res)=>{
  try{
  if(u.pathname==='/gmail/callback')return await handleGmail(req,res,u,send);
  if(!u.pathname.startsWith('/api/')){
- const file={'/':'index.html','/save':'index.html','/gmail-ui.js':'gmail-ui.js','/app.js':'app.js','/style.css':'style.css'}[u.pathname];
+ const file={'/':'index.html','/save':'index.html','/ui.js':'ui.bundle.js','/gmail-ui.js':'gmail-ui.js','/app.js':'app.js','/style.css':'style.css'}[u.pathname];
  if(!file)return send(404,'{}');
  return send(200,fs.readFileSync(path.join(__dirname,file)),({'js':'text/javascript','css':'text/css','html':'text/html'})[file.split('.').pop()]+'; charset=utf-8');
  }
