@@ -44,6 +44,7 @@ function write(route,p){
  db.prepare('INSERT INTO events(job,day,detail) VALUES(?,?,?)').run(job.id,day,detail);
  return {id:job.id,stage:job.stage};
 }
+const leads=require('./agency').agency(db,fail,today);
 const handleGmail=require("./gmail").gmail(db,write);
 http.createServer(async(req,res)=>{
  const u=new URL(req.url,'http://localhost');
@@ -51,7 +52,7 @@ http.createServer(async(req,res)=>{
  try{
  if(u.pathname==='/gmail/callback')return await handleGmail(req,res,u,send);
  if(!u.pathname.startsWith('/api/')){
- const file={'/':'index.html','/save':'index.html','/ui.js':'ui.bundle.js','/gmail-ui.js':'gmail-ui.js','/app.js':'app.js','/style.css':'style.css'}[u.pathname];
+ const file={'/':'index.html','/agency':'agency.html','/jobs':'index.html','/agency-ui.js':'agency-ui.js','/save':'index.html','/ui.js':'ui.bundle.js','/gmail-ui.js':'gmail-ui.js','/app.js':'app.js','/style.css':'style.css'}[u.pathname];
  if(!file)return send(404,'{}');
  return send(200,fs.readFileSync(path.join(__dirname,file)),({'js':'text/javascript','css':'text/css','html':'text/html'})[file.split('.').pop()]+'; charset=utf-8');
  }
@@ -60,20 +61,21 @@ http.createServer(async(req,res)=>{
  if(u.pathname.startsWith('/api/gmail/'))return await handleGmail(req,res,u,send);
  const route=u.pathname.slice(5);
  if(req.method==='GET'){
+ if(route.startsWith('agency/'))return send(200,JSON.stringify(leads.read(route)));
  if(route==='jobs'){
  const filter=u.searchParams.get('filter');
  const rows=filter==='due'?db.prepare('SELECT id,company,role,url,recipient,due,note FROM jobs WHERE due<=? ORDER BY due').all(today()):filter==='saved'?db.prepare("SELECT id,company,role,url FROM jobs WHERE stage='saved' ORDER BY id DESC").all():db.prepare('SELECT * FROM jobs ORDER BY id DESC').all();
  return send(200,JSON.stringify(rows))}
  if(/^jobs\/\d+\/events$/.test(route))return send(200,JSON.stringify(db.prepare('SELECT day,detail FROM events WHERE job=? ORDER BY id DESC').all(+route.split('/')[1])));
  }
- if(req.method!=='POST'||!['saved','applications','followups'].includes(route))fail('Unknown endpoint',404);
+ if(req.method!=='POST'||!['agency/leads','saved','applications','followups'].includes(route))fail('Unknown endpoint',404);
  if(!req.headers['content-type']?.startsWith('application/json'))fail('Use JSON',415);
  let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>20000)fail('Body too large',413)}
  let p;try{p=JSON.parse(raw)}catch{fail('Invalid JSON')}if(!p||Array.isArray(p)||typeof p!=='object')fail('Expected object');
  db.exec('BEGIN IMMEDIATE');
  try{const k=req.headers['idempotency-key'];const old=k&&db.prepare('SELECT * FROM retries WHERE k=?').get(k);
  if(old&&old.payload!==route+raw)fail('Key already used',409);
- const response=old?old.response:JSON.stringify(write(route,p));
+ const response=old?old.response:JSON.stringify(route==='agency/leads'?leads.write(route,p):write(route,p));
  if(k&&!old)db.prepare('INSERT INTO retries VALUES(?,?,?)').run(k,route+raw,response);
  db.exec('COMMIT');send(200,response)
  }catch(e){db.exec('ROLLBACK');throw e}
