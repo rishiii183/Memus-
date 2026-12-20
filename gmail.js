@@ -40,7 +40,7 @@ function commit(db,write,email,cache,items){
    if(item.job&&!job)problem('Selected application is unavailable.');
    if(!item.job&&exact.length>1)problem('Several records match. Select the correct application.');
    let id=job?.id;
-   if(job?.stage==='applied')summary.skipped++;
+   if(['applied','interview','offer','rejected','withdrawn'].includes(job?.stage))summary.skipped++;
    else{
     id=write('applications',{...(id?{id}:{company,role}),applied_on:row.date}).id;
     summary[id===job?.id?'updated':'created']++;
