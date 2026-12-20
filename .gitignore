@@ -1,0 +1,5 @@
+crm.sqlite*
+.env
+.env.*
+client_secret*.json
+credentials*.json
