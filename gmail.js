@@ -1,9 +1,15 @@
 const { randomUUID, randomBytes, createHash } = require('node:crypto');
+const { wrapSqlite } = require('./db');
 
 const scope = 'https://www.googleapis.com/auth/gmail.readonly';
 const query = 'in:anywhere -in:spam -in:trash {subject:"application received" subject:"thank you for applying" subject:"thanks for applying" subject:"your application" subject:"application submitted" subject:"you applied"}';
 const normalize = value => value.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 function problem(message,status=400){throw Object.assign(Error(message),{status})}
+
+function ensureDb(input) {
+ if (input && typeof input.get === 'function' && typeof input.all === 'function') return input;
+ return wrapSqlite(input);
+}
 
 function receipt(message) {
  const headers=message.payload?.headers || [];
@@ -19,56 +25,62 @@ function receipt(message) {
  if(!company)company=subject.match(/(?:sent to|submitted to|applying to) (.+?)[!.]?$/i)?.[1]||'';
  return {id:message.id,subject,from:header('from'),snippet,company,role,date:new Date(Number(message.internalDate)).toLocaleDateString('en-CA')};
 }
-function matches(db,row){
- const jobs=db.prepare('SELECT id,role,company,stage FROM jobs ORDER BY id DESC').all();
- const exact=jobs.filter(j=>row.company&&row.role&&normalize(j.company)===normalize(row.company)&&normalize(j.role)===normalize(row.role));
- return exact;
+
+async function matches(db,row){
+ const jobs=await db.all('SELECT id,role,company,stage FROM jobs ORDER BY id DESC');
+ return jobs.filter(j=>row.company&&row.role&&normalize(j.company)===normalize(row.company)&&normalize(j.role)===normalize(row.role));
 }
-function commit(db,write,email,cache,items){
+
+async function commit(rawDb,write,email,cache,items){
+ const db=ensureDb(rawDb);
  if(!Array.isArray(items)||!items.length||items.length>25)problem('Choose 1–25 receipts.');
  const summary={created:0,updated:0,skipped:0};
- db.exec('BEGIN IMMEDIATE');
- try{
+ return db.tx(async()=>{
   for(const item of items){
    const row=cache.get(item.id);
    if(!row)problem('Preview expired. Search again.');
-   if(db.prepare('SELECT 1 FROM gmail_receipts WHERE mailbox=? AND message=?').get(email,row.id)){summary.skipped++;continue}
+   if(await db.get('SELECT 1 AS ok FROM gmail_receipts WHERE mailbox=? AND message=?',[email,row.id])){summary.skipped++;continue}
    const company=item.company?.trim(),role=item.role?.trim();
    if(!item.job&&(!company||!role))problem('Enter the company and role for each new application.');
-   const exact=matches(db,{company,role});
-   let job=item.job?db.prepare('SELECT id,stage FROM jobs WHERE id=?').get(item.job):exact[0];
+   const exact=await matches(db,{company,role});
+   let job=item.job?await db.get('SELECT id,stage FROM jobs WHERE id=?',[item.job]):exact[0];
    if(item.job&&!job)problem('Selected application is unavailable.');
    if(!item.job&&exact.length>1)problem('Several records match. Select the correct application.');
    let id=job?.id;
    if(['applied','interview','offer','rejected','withdrawn'].includes(job?.stage))summary.skipped++;
    else{
-    id=write('applications',{...(id?{id}:{company,role}),applied_on:row.date}).id;
+    const res=await write('applications',{...(id?{id}:{company,role}),applied_on:row.date});
+    id=res.id;
     summary[id===job?.id?'updated':'created']++;
    }
-   db.prepare('INSERT INTO gmail_receipts VALUES(?,?,?)').run(email,row.id,id);
+   await db.run('INSERT INTO gmail_receipts(mailbox,message,job) VALUES(?,?,?)',[email,row.id,id]);
   }
-  db.exec('COMMIT');return summary
- }catch(e){db.exec('ROLLBACK');throw e}
+  return summary;
+ });
 }
+
 async function google(url,options){
  const r=await fetch(url,{...options,signal:AbortSignal.timeout(20000)});
  if(!r.ok)problem(r.status===401?'Gmail session expired. Disconnect and connect again.':'Google could not complete the request. Check Gmail API access and try again.',400);
  return r.json()
 }
-function gmail(db,write){
- db.exec('CREATE TABLE IF NOT EXISTS gmail_receipts(mailbox TEXT,message TEXT,job INTEGER REFERENCES jobs(id),PRIMARY KEY(mailbox,message))');
+
+function gmail(rawDb,write){
+ const db=ensureDb(rawDb);
+ if(db.kind==='sqlite')db.raw.exec('CREATE TABLE IF NOT EXISTS gmail_receipts(mailbox TEXT,message TEXT,job INTEGER REFERENCES jobs(id),PRIMARY KEY(mailbox,message))');
  const sessions=new Map();
  return async function handle(req,res,u,send){
   const port=process.env.PORT||4173;
-  const origin='http://127.0.0.1:'+port;
-  if(req.headers.host!==new URL(origin).host||!['127.0.0.1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress))problem('Open Gmail import on the laptop at '+origin,403);
+  const origin=(process.env.APP_URL||'http://127.0.0.1:'+port).replace(/\/$/,'');
+  const expectedHost=new URL(origin).host;
+  if(!process.env.APP_URL&&(req.headers.host!==expectedHost||!['127.0.0.1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress)))problem('Open Gmail import on the laptop at '+origin,403);
   const callback=origin+'/gmail/callback';
   const token=req.headers.cookie?.match(/(?:^|; )gmail_session=([\w-]+)/)?.[1];
   for(const [k,v] of sessions)if(v.until<Date.now())sessions.delete(k);
   let s=sessions.get(token);
   if(!s&&u.pathname==='/api/gmail/status'){
    const id=randomUUID();s={cache:new Map(),until:Date.now()+3600000};sessions.set(id,s);
-   res.setHeader('Set-Cookie','gmail_session='+id+'; HttpOnly; SameSite=Lax; Path=/');
+   res.setHeader('Set-Cookie','gmail_session='+id+'; HttpOnly; SameSite=Lax; Path=/'+(origin.startsWith('https://')?'; Secure':''));
   }
   if(!s)problem('Open Gmail import again.');
   const json=value=>send(200,JSON.stringify(value));
@@ -107,12 +119,13 @@ function gmail(db,write){
     const batch=await Promise.all(list.messages.slice(i,i+5).map(m=>google(base+'/'+encodeURIComponent(m.id)+'?format=metadata&metadataHeaders=Subject&metadataHeaders=From',options)));
     for(const m of batch){
      const r=receipt(m);s.cache.set(r.id,r);
-     rows.push({...r,known:!!db.prepare('SELECT 1 FROM gmail_receipts WHERE mailbox=? AND message=?').get(s.email,r.id),matches:matches(db,r)});
+     const known=Boolean(await db.get('SELECT 1 AS ok FROM gmail_receipts WHERE mailbox=? AND message=?',[s.email,r.id]));
+     rows.push({...r,known,matches:await matches(db,r)});
     }
    }
    return json({rows,next:list.nextPageToken||''})
   }
-  if(u.pathname==='/api/gmail/import')return json(commit(db,write,s.email,s.cache,p.items));
+  if(u.pathname==='/api/gmail/import')return json(await commit(db,write,s.email,s.cache,p.items));
   problem('Unknown endpoint',404)
  }
 }

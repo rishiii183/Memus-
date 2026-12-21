@@ -1,6 +1,15 @@
 # Mamius CRM
 
-With Node 24 installed, run `npm ci` and then `npm start`. Startup builds the dashboard locally, including the Aceternity UI Spotlight component. Open http://127.0.0.1:4173 (Jobs) or http://127.0.0.1:4173/agency (Agency). Records persist in `crm.sqlite`. Keep the server running during use.
+With Node 24 installed, run `npm ci`, then `npm run dev` (development) or `npm run build && npm start` (production). Open http://127.0.0.1:4173 (Jobs), http://127.0.0.1:4173/save (quick save), or http://127.0.0.1:4173/agency (Agency). The app runs on **Next.js App Router** (`app/`, `components/`, `lib/`). Legacy standalone server remains available via `npm run start:legacy`.
+
+## Storage: Supabase Postgres or Local SQLite
+
+- **Local default:** Without `DATABASE_URL`, data persists locally in `crm.sqlite` (override with `CRM_DB`).
+- **Supabase Postgres (recommended for deployment):** Copy `.env.example` to `.env` and set `DATABASE_URL` to your Supabase connection string (Dashboard → Project Settings → Connect → Transaction pooler, port `6543`, or Session mode, port `5432`).
+  - Supabase project created for this app: **`mamius-crm`** (`xhpnxcgqeijqcyhrnxqg`, region `ap-south-1`).
+  - Schema migration lives in `supabase/migrations/20261221000000_initial_mamius_crm_schema.sql`. All 6 tables have Row Level Security enabled with `anon` / `authenticated` revoked so only your server (via `DATABASE_URL`) can access them.
+  - Optional: set `PG_SSL_CA` to your downloaded `prod-ca-2021.crt` path for strict TLS certificate verification, and `APP_URL` to your deployed HTTPS base URL for Gmail OAuth callbacks.
+  - Health endpoint: `GET /api/health` returns `{"ok":true,"db":"supabase"}` or `{"ok":true,"db":"sqlite"}`.
 
 ## Phone access
 

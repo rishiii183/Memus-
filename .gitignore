@@ -1,7 +1,10 @@
 crm.sqlite*
 .env
 .env.*
+!.env.example
 client_secret*.json
 credentials*.json
 node_modules/
 ui.bundle.js
+.next/
+out/

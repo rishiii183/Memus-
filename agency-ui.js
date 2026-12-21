@@ -121,9 +121,9 @@ function choose(next){page=next;filter='All';channelFilter='All';stageFilter='Al
 async function refresh(){leads=await request();render()}
 function render(){
  const queue=page==='Follow-ups',clients=page==='Clients';
- $('#agency-crumb').textContent=page;$('#agency-title').textContent=queue?'Follow-up queue':clients?'Client relationships':'Prospect pipeline';
+ $('#agency-crumb')&&($('#agency-crumb').textContent=page);$('#agency-title').textContent=queue?'Follow-up queue':clients?'Client relationships':'Prospect pipeline';
  $('#agency-description').textContent=queue?'Filter by channel or stage, snooze reminders, or mark outreach sent.':clients?'Keep client contacts, outreach history, and next steps together.':'Manage outreach, conversations, and client relationships.';
- document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===page));
+ document.querySelectorAll('[data-page]').forEach(b=>{const on=b.dataset.page===page;b.classList.toggle('active',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
  const prospects=leads.filter(l=>l.stage!=='Client'),due=leads.filter(l=>l.due&&l.due<=date());
  $('#metrics').innerHTML=[['Active prospects',prospects.length,'In active pipeline','Pipeline','send'],['Clients',leads.length-prospects.length,'Won relationships','Clients','bookmark'],['Follow-ups due',due.length,'Today and overdue','Follow-ups','clock']].map(([label,n,sub,target,icon])=>`<button class="metric" data-metric="${target}"><span class="symbol" data-icon="${icon}"></span><label>${label}</label><b>${n}</b><small>${sub}</small></button>`).join('');
  $('#listtitle').textContent=queue?'Scheduled follow-ups':clients?'Client directory':'All prospects';

@@ -1,6 +1,39 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mamius · Application workspace</title><link rel="stylesheet" href="/style.css"></head><body>
-<aside><div class="brand"><b class="mark" data-icon="layers"></b>Mamius</div><label class="switcher">Workspace<select aria-label="Workspace" onchange="location.assign(this.value)"><option value="/jobs" selected>Jobs</option><option value="/agency">Agency</option></select></label><nav><button data-view="Overview"><i data-icon="dashboard"></i>Overview</button><button data-view="Opportunities"><i data-icon="case"></i>Opportunities</button><button data-view="Follow-ups"><i data-icon="clock"></i>Follow-ups</button></nav><div class="profile"><b>M</b><div>Mamius<small>Personal workspace</small></div></div></aside>
-<main><header><span><i data-icon="panel"></i> Jobs <em>/</em> <strong id="crumb">Overview</strong></span><span id="date"></span></header><section>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mamius · Application workspace</title><link rel="stylesheet" href="/style.css"></head><body class="jobs-page">
+<header class="topbar"><div class="topbar-inner">
+ <div class="topbar-left">
+  <a class="brand" href="/jobs"><b class="mark" data-icon="layers"></b><span>Mamius</span></a>
+  <span class="topbar-sep" aria-hidden="true"></span>
+  <div class="ws-menu" data-ws>
+   <button type="button" class="ws-trigger" data-ws-trigger aria-haspopup="menu" aria-expanded="false" aria-label="Switch workspace">
+    <span class="ws-badge ws-badge-jobs" data-icon="case"></span>
+    <span class="ws-name">Jobs</span>
+    <i class="ws-chev" data-icon="chevron"></i>
+   </button>
+   <div class="ws-dropdown" data-ws-menu role="menu" hidden>
+    <div class="ws-label">Switch workspace</div>
+    <a class="ws-option is-active" href="/jobs" role="menuitem">
+     <span class="ws-badge ws-badge-jobs" data-icon="case"></span>
+     <span class="ws-copy"><strong>Jobs</strong><small>Applications &amp; follow-ups</small></span>
+     <i class="ws-check" data-icon="tick"></i>
+    </a>
+    <a class="ws-option" href="/agency" role="menuitem">
+     <span class="ws-badge ws-badge-agency" data-icon="users"></span>
+     <span class="ws-copy"><strong>Agency</strong><small>Prospects &amp; client pipeline</small></span>
+    </a>
+   </div>
+  </div>
+ </div>
+ <nav class="topnav" aria-label="Jobs navigation">
+  <button data-view="Overview"><i data-icon="dashboard"></i><span>Overview</span></button>
+  <button data-view="Opportunities"><i data-icon="case"></i><span>Opportunities</span></button>
+  <button data-view="Follow-ups"><i data-icon="clock"></i><span>Follow-ups</span></button>
+ </nav>
+ <div class="topbar-right">
+  <span id="date" class="topbar-date"></span>
+  <div class="profile" title="Mamius · Personal workspace"><b>M</b></div>
+ </div>
+</div></header>
+<main><section>
 <div class="heading"><div id="light" aria-hidden="true"></div><div class="art" aria-hidden="true"><b></b><b></b><b></b><b></b></div><div class="hero-copy"><div class="eyebrow"><i></i> JOBS WORKSPACE</div><h1 id="title">Workspace overview</h1><p id="hero-sub">Your saved openings, applications, and next steps.</p><div class="hero-actions"><button class="primary" id="log-app"><i data-icon="check"></i> Log application</button><button class="mail-button" id="save"><i data-icon="plus"></i> Save opening</button><button class="mail-button" id="gmail"><i data-icon="mail"></i> Import from Gmail</button></div></div></div>
 <div id="metrics" class="metrics-4"></div><div class="workspace-grid"><div class="panel"><div class="panelhead"><h2 id="listtitle">Application activity</h2><div class="panel-controls"><div id="job-filters" class="queue-filters"></div><input id="search" placeholder="Search openings…" aria-label="Search openings"></div></div><div id="tabs"></div><div id="rows"></div></div><div class="rail"><div class="panel week"><div class="rail-head"><i data-icon="chart"></i><h2>This week</h2></div><div id="weekly"></div></div><div class="panel queue"><div class="rail-head"><i data-icon="calendar"></i><h2>Next follow-up</h2></div><div id="next-up"></div></div></div></div></section></main>
 <dialog class="lead-panel job-panel" aria-labelledby="ftitle"><div class="dialoghead"><h2 id="ftitle"></h2><button type="button" id="close" aria-label="Close">×</button></div><div id="job-meta"></div><form id="form"><div id="fields"></div><p id="error" role="alert"></p><button id="submit" class="primary"></button></form><div id="job-delete-area"></div><div id="job-history"></div></dialog>

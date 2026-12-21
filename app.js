@@ -17,10 +17,10 @@ async function api(path,data,method){
 }
 async function refresh(){jobs=await api('jobs');render()}
 function render(){
- $('#crumb').textContent=view;
+ $('#crumb')&&($('#crumb').textContent=view);
  $('#title').textContent=view==='Overview'?'Workspace overview':view;
  $('#hero-sub').textContent=({'Overview':'Track where you applied today, resume in-progress forms, and clear due follow-ups.','Opportunities':'Every opening across Internshala, Naukri, Unstop, LinkedIn, Twitter, and Instagram.','Follow-ups':'Filter reminders by source or stage, snooze, or mark outreach sent.'})[view];
- document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===view));
+ document.querySelectorAll('[data-view]').forEach(b=>{const on=b.dataset.view===view;b.classList.toggle('active',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
  const due=j=>j.due&&j.due<=day(0);
  const appliedCount=jobs.filter(j=>SUBMITTED.has(j.stage)||j.applied).length;
  const inProgCount=jobs.filter(j=>j.stage==='in_progress').length;

@@ -9,12 +9,13 @@ function fail(message, status = 400) {
  throw err;
 }
 
-test('Agency prospect-to-client flow, follow-up actions, and history', () => {
- const db = new DatabaseSync(':memory:');
+test('Agency prospect-to-client flow, follow-up actions, and history', async () => {
+ const raw = new DatabaseSync(':memory:');
  let day = '2026-12-21';
- const leads = agency(db, fail, () => day);
+ const leads = agency(raw, fail, () => day);
+ await leads.init();
 
- const created = leads.write('agency/leads', {
+ const created = await leads.write('agency/leads', {
   name: 'Northstar Studio',
   contact: '@northstar',
   channel: 'Instagram',
@@ -28,7 +29,7 @@ test('Agency prospect-to-client flow, follow-up actions, and history', () => {
  });
  assert.equal(created.id, 1);
 
- let lead = leads.read('agency/leads/1');
+ let lead = await leads.read('agency/leads/1');
  assert.equal(lead.stage, 'Prospect');
  assert.equal(lead.replied, 'No');
  assert.equal(lead.account, '@mamius.design');
@@ -36,7 +37,7 @@ test('Agency prospect-to-client flow, follow-up actions, and history', () => {
  assert.equal(lead.version, 1);
 
  // Move to Contacted -> auto-sets last_contact
- leads.write('agency/leads', {
+ await leads.write('agency/leads', {
   id: 1,
   version: 1,
   stage: 'Contacted',
@@ -44,20 +45,20 @@ test('Agency prospect-to-client flow, follow-up actions, and history', () => {
   task: 'Follow up on DM',
   step: 'Step 2 · Bump'
  });
- lead = leads.read('agency/leads/1');
+ lead = await leads.read('agency/leads/1');
  assert.equal(lead.stage, 'Contacted');
  assert.equal(lead.last_contact, '2026-12-21');
  assert.equal(lead.version, 2);
 
  // Stale version triggers 409 conflict
- assert.throws(
+ await assert.rejects(
   () => leads.write('agency/leads', {id: 1, version: 1, stage: 'Replied'}),
   err => err.status === 409
  );
 
  // Move to Replied -> auto-sets replied = 'Yes'
  day = '2026-12-22';
- leads.write('agency/leads', {
+ await leads.write('agency/leads', {
   id: 1,
   version: 2,
   stage: 'Replied',
@@ -65,35 +66,36 @@ test('Agency prospect-to-client flow, follow-up actions, and history', () => {
   task: '',
   note: 'Asked for portfolio deck'
  });
- lead = leads.read('agency/leads/1');
+ lead = await leads.read('agency/leads/1');
  assert.equal(lead.stage, 'Replied');
  assert.equal(lead.replied, 'Yes');
  assert.equal(lead.due, '');
 
  // Advance through Meeting -> Proposal -> Client
- leads.write('agency/leads', {id: 1, version: 3, stage: 'Meeting', due: '2026-12-24', task: 'Discovery call'});
- leads.write('agency/leads', {id: 1, version: 4, stage: 'Proposal', due: '2026-12-26', task: 'Send retainer proposal'});
- leads.write('agency/leads', {id: 1, version: 5, stage: 'Client', due: '', task: '', note: 'Signed monthly retainer'});
+ await leads.write('agency/leads', {id: 1, version: 3, stage: 'Meeting', due: '2026-12-24', task: 'Discovery call'});
+ await leads.write('agency/leads', {id: 1, version: 4, stage: 'Proposal', due: '2026-12-26', task: 'Send retainer proposal'});
+ await leads.write('agency/leads', {id: 1, version: 5, stage: 'Client', due: '', task: '', note: 'Signed monthly retainer'});
 
- lead = leads.read('agency/leads/1');
+ lead = await leads.read('agency/leads/1');
  assert.equal(lead.stage, 'Client');
  assert.equal(lead.replied, 'Yes');
  assert.ok(lead.history.some(h => h.detail === 'Proposal → Client'));
  assert.ok(lead.history.some(h => h.detail === 'Signed monthly retainer'));
- db.close();
+ raw.close();
 });
 
-test('Agency migrates legacy leads table without losing rows', () => {
- const db = new DatabaseSync(':memory:');
- db.exec(`CREATE TABLE leads(
+test('Agency migrates legacy leads table without losing rows', async () => {
+ const raw = new DatabaseSync(':memory:');
+ raw.exec(`CREATE TABLE leads(
   id INTEGER PRIMARY KEY, name TEXT NOT NULL, contact TEXT NOT NULL, channel TEXT NOT NULL,
   owner TEXT NOT NULL, stage TEXT NOT NULL, due TEXT NOT NULL, task TEXT NOT NULL,
   version INTEGER NOT NULL DEFAULT 1);
   INSERT INTO leads(name, contact, channel, owner, stage, due, task)
   VALUES('Legacy Co', 'hi@legacy.co', 'Email', 'Mamius', 'Contacted', '2026-12-25', 'Check in');`);
 
- const leads = agency(db, fail, () => '2026-12-21');
- const rows = leads.read('agency/leads');
+ const leads = agency(raw, fail, () => '2026-12-21');
+ await leads.init();
+ const rows = await leads.read('agency/leads');
  assert.equal(rows.length, 1);
  assert.equal(rows[0].account, '');
  assert.equal(rows[0].replied, 'No');
@@ -101,25 +103,26 @@ test('Agency migrates legacy leads table without losing rows', () => {
  assert.equal(rows[0].step, '');
 
  // Invalid dates are rejected
- assert.throws(
+ await assert.rejects(
   () => leads.write('agency/leads', {id: 1, version: 1, last_contact: '2026-02-30'}),
   err => err.status === 400
  );
 
  // Delete removes lead and its history; missing lead throws 404
- assert.deepEqual(leads.remove(1), {deleted: true, id: 1});
- assert.equal(leads.read('agency/leads').length, 0);
- assert.equal(db.prepare('SELECT COUNT(*) AS n FROM lead_history').get().n, 0);
- assert.throws(() => leads.remove(1), err => err.status === 404);
- db.close();
+ assert.deepEqual(await leads.remove(1), {deleted: true, id: 1});
+ assert.equal((await leads.read('agency/leads')).length, 0);
+ assert.equal(raw.prepare('SELECT COUNT(*) AS n FROM lead_history').get().n, 0);
+ await assert.rejects(() => leads.remove(1), err => err.status === 404);
+ raw.close();
 });
 
-test('Agency bulk import normalizes stages, skips duplicates, and rejects bad rows', () => {
- const db = new DatabaseSync(':memory:');
- const leads = agency(db, fail, () => '2026-12-21');
- leads.write('agency/leads', {name: 'Existing Studio', contact: '@existing', channel: 'Instagram'});
+test('Agency bulk import normalizes stages, skips duplicates, and rejects bad rows', async () => {
+ const raw = new DatabaseSync(':memory:');
+ const leads = agency(raw, fail, () => '2026-12-21');
+ await leads.init();
+ await leads.write('agency/leads', {name: 'Existing Studio', contact: '@existing', channel: 'Instagram'});
 
- const res = leads.importBatch([
+ const res = await leads.importBatch([
   {name: 'Existing Studio', contact: '@existing', channel: 'Instagram'},
   {name: 'New Alpha', contact: 'alpha@co.test', channel: 'Email', stage: 'replied', due: '2026-12-24', task: 'Send deck'},
   {name: 'new alpha', contact: 'ALPHA@CO.TEST', channel: 'Email'},
@@ -127,16 +130,16 @@ test('Agency bulk import normalizes stages, skips duplicates, and rejects bad ro
  ]);
  assert.equal(res.created, 2);
  assert.equal(res.skipped, 2);
- assert.equal(leads.read('agency/leads').length, 3);
+ assert.equal((await leads.read('agency/leads')).length, 3);
 
- const alpha = leads.read('agency/leads').find(l => l.name === 'New Alpha');
+ const alpha = (await leads.read('agency/leads')).find(l => l.name === 'New Alpha');
  assert.equal(alpha.stage, 'Replied');
  assert.equal(alpha.replied, 'Yes');
 
- assert.throws(
+ await assert.rejects(
   () => leads.importBatch([{name: 'Bad Date Co', due: '2026-13-01'}]),
   err => err.status === 400 && err.message.includes('Row 1')
  );
- assert.throws(() => leads.importBatch([]), err => err.status === 400);
- db.close();
+ await assert.rejects(() => leads.importBatch([]), err => err.status === 400);
+ raw.close();
 });

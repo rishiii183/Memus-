@@ -1,6 +1,39 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mamius · Agency workspace</title><link rel="stylesheet" href="/style.css"></head><body>
-<aside><div class="brand"><b class="mark" data-icon="layers"></b>Mamius</div><label class="switcher">Workspace<select aria-label="Workspace" onchange="location.assign(this.value)"><option value="/jobs">Jobs</option><option value="/agency" selected>Agency</option></select></label><nav id="agency-nav"><button data-page="Pipeline" class="active"><i data-icon="dashboard"></i>Pipeline</button><button data-page="Clients"><i data-icon="case"></i>Clients</button><button data-page="Follow-ups"><i data-icon="clock"></i>Follow-ups</button></nav><div class="profile"><b>M</b><div>Mamius<small>Agency workspace</small></div></div></aside>
-<main><header><span><i data-icon="panel"></i> Agency <em>/</em> <strong id="agency-crumb">Pipeline</strong></span><span id="date"></span></header><section>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mamius · Agency workspace</title><link rel="stylesheet" href="/style.css"></head><body class="agency-page">
+<header class="topbar"><div class="topbar-inner">
+ <div class="topbar-left">
+  <a class="brand" href="/agency"><b class="mark mark-agency" data-icon="layers"></b><span>Mamius</span></a>
+  <span class="topbar-sep" aria-hidden="true"></span>
+  <div class="ws-menu" data-ws>
+   <button type="button" class="ws-trigger" data-ws-trigger aria-haspopup="menu" aria-expanded="false" aria-label="Switch workspace">
+    <span class="ws-badge ws-badge-agency" data-icon="users"></span>
+    <span class="ws-name">Agency</span>
+    <i class="ws-chev" data-icon="chevron"></i>
+   </button>
+   <div class="ws-dropdown" data-ws-menu role="menu" hidden>
+    <div class="ws-label">Switch workspace</div>
+    <a class="ws-option" href="/jobs" role="menuitem">
+     <span class="ws-badge ws-badge-jobs" data-icon="case"></span>
+     <span class="ws-copy"><strong>Jobs</strong><small>Applications &amp; follow-ups</small></span>
+    </a>
+    <a class="ws-option is-active" href="/agency" role="menuitem">
+     <span class="ws-badge ws-badge-agency" data-icon="users"></span>
+     <span class="ws-copy"><strong>Agency</strong><small>Prospects &amp; client pipeline</small></span>
+     <i class="ws-check" data-icon="tick"></i>
+    </a>
+   </div>
+  </div>
+ </div>
+ <nav id="agency-nav" class="topnav" aria-label="Agency navigation">
+  <button data-page="Pipeline" class="active"><i data-icon="dashboard"></i><span>Pipeline</span></button>
+  <button data-page="Clients"><i data-icon="case"></i><span>Clients</span></button>
+  <button data-page="Follow-ups"><i data-icon="clock"></i><span>Follow-ups</span></button>
+ </nav>
+ <div class="topbar-right">
+  <span id="date" class="topbar-date"></span>
+  <div class="profile profile-agency" title="Mamius · Agency workspace"><b>M</b></div>
+ </div>
+</div></header>
+<main><section>
 <div class="heading agency-heading"><div id="light" aria-hidden="true"></div><div class="art" aria-hidden="true"><b></b><b></b><b></b><b></b></div><div class="hero-copy"><div class="eyebrow"><i></i> AGENCY WORKSPACE</div><h1 id="agency-title">Prospect pipeline</h1><p id="agency-description">Manage outreach, conversations, and client relationships.</p><div class="hero-actions"><button id="add-lead" class="primary"><i data-icon="plus"></i> Add prospect</button><button id="import-leads" class="mail-button"><i data-icon="upload"></i> Bulk import</button></div></div></div>
 <div id="metrics"></div><div class="panel"><div class="panelhead"><h2 id="listtitle">All prospects</h2><div class="panel-controls"><div id="queue-filters" class="queue-filters"></div><input id="search" aria-label="Search leads" placeholder="Search leads…"></div></div><div id="tabs"></div><div id="lead-list"></div></div></section></main>
 <dialog id="lead-dialog" class="lead-panel" aria-labelledby="lead-title"><div class="dialoghead"><h2 id="lead-title">Lead details</h2><button id="close" aria-label="Close">×</button></div><div id="lead-quick-actions"></div><form id="lead-form"><div id="fields"></div><p id="error" role="alert"></p><button class="primary" id="submit">Save changes</button></form><div id="lead-delete-area"></div><div id="history"></div></dialog>
